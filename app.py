@@ -5,6 +5,7 @@ Flask Dashboard — веб-панель управления лидами.
 from flask import Flask, render_template, request, jsonify, Response
 import csv
 import io
+import os
 from database import Database
 from personalizer import Personalizer
 from config import DAILY_MESSAGE_LIMIT
@@ -179,4 +180,6 @@ if __name__ == "__main__":
     print("🚀 Dashboard запущен!")
     print("   Открой: http://localhost:5000")
     print("=" * 50)
-    app.run(debug=True, port=5000, host="0.0.0.0")
+    # Only this computer can open the dashboard: it has no login and holds business contacts.
+    # Never combine debug mode with host="0.0.0.0", it lets others on the network run code here.
+    app.run(debug=os.getenv("FLASK_DEBUG") == "1", port=5000, host="127.0.0.1")

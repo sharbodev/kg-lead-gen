@@ -167,7 +167,7 @@
                     <label class="modal-label">Текст сообщения:</label>
                     <div class="message-preview" id="messagePreview"></div>
                     <div class="modal-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
-                        <a href="#" id="waLink" class="btn btn-whatsapp" target="_blank" onclick="markAsSent()">
+                        <a href="#" id="waLink" class="btn btn-whatsapp" target="_blank" onclick="return markAsSent()">
                             📱 Открыть WhatsApp
                         </a>
                         <button class="btn btn-outline" onclick="regenerateMessage()">🔄 Другой вариант</button>
@@ -183,6 +183,8 @@
         let currentPage = 1;
         let currentBusinessId = null;
         let searchTimeout = null;
+        const DAILY_LIMIT = {{ daily_limit }};
+        const loaderHtml = document.getElementById('modalLoader').innerHTML;
 
         // ===== Load Data =====
         async function loadBusinesses(page = 1) {
@@ -252,7 +254,7 @@
                         </select>
                     </td>
                     <td>
-                        <button class="btn btn-sm btn-whatsapp" onclick="openMessageModal(${b.id}, '${escapeHtml(b.name)}')">
+                        <button class="btn btn-sm btn-whatsapp" data-name="${escapeHtml(b.name)}" onclick="openMessageModal(${b.id}, this.dataset.name)">
                             📱 WhatsApp
                         </button>
                     </td>
@@ -295,6 +297,7 @@
             currentBusinessId = businessId;
             document.getElementById('modalTitle').textContent = businessName;
             document.getElementById('modalBusinessInfo').textContent = '';
+            document.getElementById('modalLoader').innerHTML = loaderHtml;
             document.getElementById('modalLoader').style.display = 'flex';
             document.getElementById('modalContent').style.display = 'none';
             document.getElementById('messageModal').classList.add('active');
@@ -324,6 +327,7 @@
 
         async function regenerateMessage() {
             if (!currentBusinessId) return;
+            document.getElementById('modalLoader').innerHTML = loaderHtml;
             document.getElementById('modalLoader').style.display = 'flex';
             document.getElementById('modalContent').style.display = 'none';
             document.getElementById('modalBusinessInfo').textContent = '';
@@ -341,17 +345,24 @@
                     document.getElementById('waLink').href = data.wa_link;
                     document.getElementById('modalLoader').style.display = 'none';
                     document.getElementById('modalContent').style.display = 'block';
+                } else {
+                    document.getElementById('modalLoader').innerHTML = `<p class="error">❌ ${escapeHtml(data.error)}</p>`;
                 }
             } catch (e) {
-                console.error(e);
+                document.getElementById('modalLoader').innerHTML = '<p class="error">❌ Ошибка сети</p>';
             }
         }
 
         function markAsSent() {
+            const sent = Number(document.getElementById('todayCount').textContent);
+            if (sent >= DAILY_LIMIT && !confirm(`Сегодня уже ${sent} сообщений (лимит ${DAILY_LIMIT}). WhatsApp может заблокировать номер. Всё равно открыть?`)) {
+                return false;
+            }
             if (currentBusinessId) {
                 updateStatus(currentBusinessId, 'messaged');
                 setTimeout(() => loadBusinesses(currentPage), 500);
             }
+            return true;
         }
 
         async function markAsNoWhatsApp() {
@@ -401,7 +412,7 @@
             if (!str) return '';
             const div = document.createElement('div');
             div.textContent = str;
-            return div.innerHTML;
+            return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
         // ===== Event Listeners =====

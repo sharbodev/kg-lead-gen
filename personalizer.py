@@ -115,8 +115,8 @@ class Personalizer:
         # Clean phone: keep only digits
         clean_phone = "".join(c for c in phone if c.isdigit())
 
-        # Ensure starts with country code 996
-        if not clean_phone.startswith("996"):
+        # Add country code 996, unless the number already has a country code (+7...)
+        if not phone.strip().startswith("+") and not clean_phone.startswith("996"):
             if clean_phone.startswith("0"):
                 clean_phone = "996" + clean_phone[1:]
             elif len(clean_phone) == 9:

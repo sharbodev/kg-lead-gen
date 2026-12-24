@@ -31,7 +31,7 @@ class TwoGisScraper:
     # API calls
     # ──────────────────────────────────────
 
-    def search_businesses(self, query, page=1, page_size=10, locale="ru_KG"):
+    def search_businesses(self, query, page=1, page_size=10, locale="ru_KG", retries=3):
         """Search for businesses in 2GIS Catalog API."""
         url = f"{self.base_url}/items"
         params = {
@@ -61,8 +61,11 @@ class TwoGisScraper:
             if e.response.status_code == 403:
                 print(f"  ❌ API ключ невалидный или лимит исчерпан")
             elif e.response.status_code == 429:
-                print(f"  ⏳ Слишком много запросов, жду 5 сек...")
-                time.sleep(5)
+                if retries > 0:
+                    print("  ⏳ Слишком много запросов, жду 5 сек...")
+                    time.sleep(5)
+                    return self.search_businesses(query, page, page_size, locale, retries - 1)
+                print("  ❌ 2GIS продолжает отклонять запросы, пропускаю")
             else:
                 print(f"  ❌ HTTP ошибка {e.response.status_code}: {e}")
             return None
@@ -119,6 +122,11 @@ class TwoGisScraper:
         # Return with +996 prefix as best guess
         return phone
 
+    def _is_mobile(self, phone):
+        """Kyrgyz landline codes start with 3 (Bishkek 312, Osh 3222...), mobile codes do not."""
+        intl = self._format_international(phone) or ""
+        return intl.startswith("+996") and len(intl) == 13 and intl[4] != "3"
+
     def _extract_website(self, item):
         """Extract website URL from a 2GIS item."""
         for group in item.get("contact_groups", []):
@@ -150,7 +158,8 @@ class TwoGisScraper:
     def process_item(self, item, city, category):
         """Process a single 2GIS result into our format."""
         phones = self._extract_phones(item)
-        primary_phone = phones[0] if phones else None
+        # WhatsApp needs a mobile number, so prefer one over a landline
+        primary_phone = next((p for p in phones if self._is_mobile(p)), phones[0] if phones else None)
         intl_phone = self._format_international(primary_phone)
         website = self._extract_website(item)
 
